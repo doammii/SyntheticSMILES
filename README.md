@@ -13,7 +13,11 @@ The study covers **240 training runs** (6 assays × 2 protocols × 4 conditions 
 
 ## Changes from the earlier version
 
-The [earlier preprint](https://doi.org/10.21203/rs.3.rs-6432369/v1) applied augmentation before splitting and incorrectly described LLaMol as fine-tuned. The revised study corrects this description, compares contaminated and leak-free protocols, and adds duplication and randomized-SMILES controls. Its leak-free results supersede the earlier performance conclusions.
+The [earlier preprint](https://doi.org/10.21203/rs.3.rs-6432369/v1) added the augmented rows **before** the train/validation/test split, so augmented copies of training molecules could land in the test partition, and it incorrectly described LLaMol as fine-tuned.
+
+The revised study corrects that description and changes the evaluation: the dataset is split first, and augmentation is applied **to the training set only**. It also adds duplication and randomized-SMILES controls. The pre-split arrangement is kept under the name `contaminated`, not as a result but as a measurement of how much the leak inflates performance; every performance conclusion in the paper comes from the leak-free arm.
+
+The earlier pre-split numbers are therefore superseded and should not be reused or cited as performance estimates. The same caution applies inside this repository: `results/raw/*_contaminated*/` holds the pre-split runs and exists only for that comparison, while the leak-free results are in `results/raw/*_clean*/`.
 
 ## Repository structure
 
@@ -21,11 +25,11 @@ The [earlier preprint](https://doi.org/10.21203/rs.3.rs-6432369/v1) applied augm
 | --- | --- |
 | `src/` | Tox21 preprocessing, LLaMol generation, and ChemBERTa experiments. |
 | `scripts/` | Windows batch scripts for running the experiments. |
-| `analysis/aggregate.py` | Aggregation of raw results across seeds. |
+| `analysis/` | Aggregation of raw results across seeds (`aggregate.py`) and the scripts that reproduce Appendix Tables A1–A5 (see `analysis/README.md`). |
 | `data/` | Tox21 input CSV. |
 | `prepared/` | Prepared assays, alert-enrichment results, and fragments. |
 | `generated/` | Generated molecules used for the LLaMol condition. |
-| `results/raw/` | Per-run raw and summary CSVs for all 240 training runs. |
+| `results/raw/` | Per-run raw and summary CSVs for all 240 training runs (`*_clean*` leak-free, `*_contaminated*` pre-split comparison). |
 | `docs/` | Supporting experimental notes. |
 
 ## Running the experiments
@@ -59,6 +63,19 @@ For generation, clone the [LLaMol repository](https://github.com/Fraunhofer-SCAI
    ```
 
 The included `results/raw/` files are the reported experimental results, and the CSVs in `generated/` are the generated molecules used to produce them.
+
+### Reproducing the appendix tables
+
+`analysis/` also contains the scripts behind Appendix Tables A1–A5. They train nothing: they read the stored per-run outputs in `results/raw/` and the pools in `generated/`, and recompute the tables from those. From the **SyntheticSMILES root**:
+
+```bash
+python analysis/a1_structural_overlap.py   --tox21 data/tox21_original.csv --generated generated/ --out tableA1.csv
+python analysis/a2_generated_properties.py --generated generated/                                 --out tableA2.csv
+python analysis/a3_a4_paired_statistics.py --results results/raw/                                 --out-prefix table
+python analysis/a5_alert_rederivation.py   --tox21 data/tox21_original.csv                        --out tableA5.csv
+```
+
+See `analysis/README.md` for the expected inputs and for how closely the recomputed values reproduce the printed ones.
 
 ## Data and license
 
